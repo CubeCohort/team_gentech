@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PocketPilot — Personal Budget Planner</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --text: #172033;
+    --muted: #6b7280;
+    --line: #e7eaf0;
+    --primary: #f97316;
+    --primary-dark: #c2410c;
+    --green: #16a34a;
+    --red: #dc2626;
+    --orange: #f59e0b;
+    --shadow: 0 12px 35px rgba(25, 35, 65, .08);
+    --radius: 18px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+
+  .app {
+    display: grid;
+    grid-template-columns: 250px 1fr;
+    min-height: 100vh;
+  }
+
+  aside {
+    background: #1d160f;
+    color: #fff;
+    padding: 26px 18px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 20px;
+    padding: 4px 10px 28px;
+  }
+  .logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #fb923c, #ea580c);
+    box-shadow: 0 8px 20px rgba(249,115,22,.35);
+  }
+
+  nav { display: grid; gap: 6px; }
+  nav button {
+    border: 0;
+    background: transparent;
+    color: #aeb5cb;
+    text-align: left;
+    padding: 12px 13px;
+    border-radius: 11px;
+    transition: .2s;
+  }
+  nav button:hover, nav button.active {
+    background: rgba(255,255,255,.09);
+    color: #fff;
+  }
+
+  .side-tip {
+    position: absolute;
+    left: 18px;
+    right: 18px;
+    bottom: 22px;
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 14px;
+    padding: 14px;
+    color: #c8cde0;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  main { padding: 28px; max-width: 1500px; width: 100%; margin: 0 auto; }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    gap: 16px;
+  }
+  h1 { margin: 0 0 5px; font-size: 28px; letter-spacing: -.6px; }
+  .subtitle { color: var(--muted); font-size: 14px; }
+  .month-picker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+  .month-picker button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 18px;
+  }
+  #monthLabel { min-width: 105px; text-align: center; font-weight: 700; }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .metric { padding: 20px; }
+  .metric .label { color: var(--muted); font-size: 13px; }
+  .metric .value { font-size: 25px; font-weight: 800; margin: 8px 0; }
+  .metric .note { font-size: 12px; color: var(--muted); }
+  .positive { color: var(--green); }
+  .negative { color: var(--red); }
+  .warning { color: var(--orange); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 18px;
+  }
+  .panel { padding: 20px; }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .panel h2 { margin: 0; font-size: 17px; }
+  .small { font-size: 12px; color: var(--muted); }
+
+  .chart-wrap { height: 270px; position: relative; }
+  canvas { width: 100%; height: 100%; }
+
+  .budget-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: center;
+    margin: 16px 0;
+  }
+  .budget-title {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+  .progress {
+    height: 9px;
+    border-radius: 99px;
+    background: #edf0f5;
+    overflow: hidden;
+  }
+  .bar { height: 100%; border-radius: inherit; background: var(--primary); transition: width .3s; }
+  .bar.green { background: var(--green); }
+  .bar.orange { background: var(--orange); }
+  .bar.red { background: var(--red); }
+
+  .transactions { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    padding: 13px 8px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    font-size: 13px;
+  }
+  th { color: var(--muted); font-weight: 600; }
+  td:last-child, th:last-child { text-align: right; }
+  .pill {
+    display: inline-flex;
+    padding: 5px 9px;
+    border-radius: 99px;
+    background: #fff1e8;
+    color: var(--primary-dark);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .btn {
+    border: 0;
+    background: var(--primary);
+    color: white;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-weight: 700;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn.secondary {
+    background: #fff3eb;
+    color: var(--text);
+  }
+
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(12,18,38,.45);
+    z-index: 20;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: min(480px, 100%);
+    background: white;
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 25px 80px rgba(0,0,0,.22);
+  }
+  .modal h2 { margin: 0 0 18px; }
+  .form { display: grid; gap: 13px; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  input, select {
+    width: 100%;
+    margin-top: 6px;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--primary); }
+  .actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 7px; }
+
+  .empty { text-align: center; color: var(--muted); padding: 30px; }
+
+  @media (max-width: 1000px) {
+    .app { grid-template-columns: 1fr; }
+    aside {
+      position: static;
+      height: auto;
+      padding: 12px 16px;
+    }
+    .brand { padding: 4px 5px 12px; }
+    nav { display: flex; overflow-x: auto; }
+    nav button { white-space: nowrap; }
+    .side-tip { display: none; }
+    .cards { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 700px) {
+    main { padding: 18px; }
+    header { align-items: flex-start; flex-direction: column; }
+    .cards, .grid { grid-template-columns: 1fr; }
+    .transactions { grid-column: auto; }
+    .metric .value { font-size: 22px; }
+    table { min-width: 650px; }
+    .table-scroll { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><div class="logo">✈</div> PocketPilot</div>
+    <nav>
+      <button class="active">Dashboard</button>
+      <button>Budget</button>
+      <button>Transactions</button>
+      <button>Goals</button>
+    </nav>
+    <div class="side-tip">
+      <strong>Budget tip</strong><br>
+      Give every expense a category and let PocketPilot help you stay on course.
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <h1>Good afternoon 👋</h1>
+        <div class="subtitle">Here's how your money is looking this month.</div>
+      </div>
+      <div class="month-picker">
+        <button id="prevMonth">‹</button>
+        <span id="monthLabel"></span>
+        <button id="nextMonth">›</button>
+      </div>
+    </header>
+
+    <section class="cards">
+      <div class="card metric">
+        <div class="label">Income</div>
+        <div class="value" id="income">$0</div>
+        <div class="note positive">Money coming in</div>
+      </div>
+      <div class="card metric">
+        <div class="label">Spent</div>
+        <div class="value" id="spent">$0</div>
+        <div class="note">Across all categories</div>
+      </div>
+      <div class="card metric">
+        <div class="label">Remaining</div>
+        <div class="value" id="remaining">$0</div>
+        <div class="note" id="remainingNote"></div>
+      </div>
+      <div class="card metric">
+        <div class="label">Savings rate</div>
+        <div class="value" id="savingsRate">0%</div>
+        <div class="note">Target: 20%</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card panel">
+        <div class="panel-header">
+          <div>
+            <h2>Cash flow</h2>
+            <div class="small">Income vs. expenses</div>
+          </div>
+          <span class="pill">Monthly view</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chart"></canvas></div>
+      </div>
+
+      <div class="card panel">
+        <div class="panel-header">
+          <div>
+            <h2>Budget by category</h2>
+            <div class="small">How close you are to your limits</div>
+          </div>
+          <button class="btn" id="addBudgetBtn">+ Add</button>
+        </div>
+        <div id="budgetList"></div>
+      </div>
+
+      <div class="card panel transactions">
+        <div class="panel-header">
+          <div>
+            <h2>Recent transactions</h2>
+            <div class="small">Keep an eye on where your money goes.</div>
+          </div>
+          <button class="btn" id="addTransactionBtn">+ Transaction</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th></tr>
+            </thead>
+            <tbody id="transactionBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <h2 id="modalTitle">Add transaction</h2>
+    <form class="form" id="form">
+      <div>
+        <label>Description<input id="description" required placeholder="e.g. Grocery shopping"></label>
+      </div>
+      <div>
+        <label>Amount<input id="amount" type="number" min="0" step="0.01" required placeholder="0.00"></label>
+      </div>
+      <div>
+        <label>Category
+          <select id="category">
+            <option>Housing</option><option>Food</option><option>Transport</option>
+            <option>Entertainment</option><option>Utilities</option><option>Health</option>
+            <option>Shopping</option><option>Other</option>
+          </select>
+        </label>
+      </div>
+      <div>
+        <label>Type
+          <select id="type"><option value="expense">Expense</option><option value="income">Income</option></select>
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn secondary" id="cancel">Cancel</button>
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const state = {
+  date: new Date(),
+  budgets: {
+    Housing: 1200, Food: 500, Transport: 250, Entertainment: 180,
+    Utilities: 220, Health: 150, Shopping: 250, Other: 150
+  },
+  transactions: [
+    {date:'2026-08-20', desc:'Salary', category:'Income', amount:4200, type:'income'},
+    {date:'2026-08-19', desc:'Rent', category:'Housing', amount:1200, type:'expense'},
+    {date:'2026-08-18', desc:'Supermarket', category:'Food', amount:84.60, type:'expense'},
+    {date:'2026-08-16', desc:'Fuel', category:'Transport', amount:55, type:'expense'},
+    {date:'2026-08-14', desc:'Streaming subscription', category:'Entertainment', amount:18.99, type:'expense'},
+    {date:'2026-08-12', desc:'Electricity bill', category:'Utilities', amount:92.40, type:'expense'},
+    {date:'2026-08-09', desc:'New shoes', category:'Shopping', amount:74.99, type:'expense'}
+  ]
+};
+
+const $ = id => document.getElementById(id);
+const money = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n);
+
+function monthKey() {
+  return `${state.date.getFullYear()}-${String(state.date.getMonth()+1).padStart(2,'0')}`;
+}
+
+function render() {
+  const key = monthKey();
+  $('monthLabel').textContent = state.date.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+
+  const tx = state.transactions.filter(t => t.date.startsWith(key));
+  const income = tx.filter(t=>t.type==='income').reduce((a,t)=>a+t.amount,0);
+  const spent = tx.filter(t=>t.type==='expense').reduce((a,t)=>a+t.amount,0);
+  const remaining = income - spent;
+  const rate = income ? Math.max(0, remaining/income*100) : 0;
+
+  $('income').textContent = money(income);
+  $('spent').textContent = money(spent);
+  $('remaining').textContent = money(remaining);
+  $('remaining').className = 'value ' + (remaining >= 0 ? 'positive' : 'negative');
+  $('remainingNote').textContent = remaining >= 0 ? 'Available after expenses' : 'You are over income';
+  $('savingsRate').textContent = rate.toFixed(0) + '%';
+
+  renderBudgets(tx);
+  renderTransactions(tx);
+  drawChart(tx);
+}
+
+function renderBudgets(tx) {
+  const list = $('budgetList');
+  const expenses = {};
+  tx.filter(t=>t.type==='expense').forEach(t => expenses[t.category]=(expenses[t.category]||0)+t.amount);
+  list.innerHTML = Object.entries(state.budgets).map(([cat, limit]) => {
+    const spent = expenses[cat] || 0;
+    const pct = Math.min(100, spent/limit*100);
+    const cls = pct >= 100 ? 'red' : pct >= 80 ? 'orange' : 'green';
+    return `<div class="budget-row">
+      <div>
+        <div class="budget-title"><span>${cat}</span><span>${money(spent)} / ${money(limit)}</span></div>
+        <div class="progress"><div class="bar ${cls}" style="width:${pct}%"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderTransactions(tx) {
+  const body = $('transactionBody');
+  if (!tx.length) {
+    body.innerHTML = `<tr><td colspan="4" class="empty">No transactions for this month.</td></tr>`;
+    return;
+  }
+  body.innerHTML = [...tx].reverse().map(t => `
+    <tr>
+      <td>${new Date(t.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}</td>
+      <td><strong>${t.desc}</strong></td>
+      <td><span class="pill">${t.category}</span></td>
+      <td class="${t.type==='income'?'positive':'negative'}">${t.type==='income'?'+':'-'}${money(t.amount)}</td>
+    </tr>
+  `).join('');
+}
+
+function drawChart(tx) {
+  const canvas = $('chart'), rect = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width*dpr; canvas.height = rect.height*dpr;
+  const c = canvas.getContext('2d'); c.scale(dpr,dpr);
+  const w=rect.width,h=rect.height, pad={l:42,r:16,t:16,b:30};
+  c.clearRect(0,0,w,h);
+
+  const days = new Date(state.date.getFullYear(), state.date.getMonth()+1, 0).getDate();
+  const dailyIn = Array(days).fill(0), dailyOut = Array(days).fill(0);
+  tx.forEach(t => {
+    const d = Number(t.date.slice(8,10))-1;
+    if(t.type==='income') dailyIn[d]+=t.amount; else dailyOut[d]+=t.amount;
+  });
+
+  let max=100;
+  for(let i=0;i<days;i++) max=Math.max(max,dailyIn[i],dailyOut[i]);
+  max = Math.ceil(max/100)*100;
+
+  c.strokeStyle='#e8ebf1'; c.lineWidth=1; c.fillStyle='#7b8293'; c.font='11px system-ui';
+  for(let i=0;i<=4;i++){
+    const y=pad.t+(h-pad.t-pad.b)*i/4;
+    c.beginPath(); c.moveTo(pad.l,y); c.lineTo(w-pad.r,y); c.stroke();
+    c.fillText(money(max*(1-i/4)).replace('.00',''),5,y+4);
+  }
+
+  const xStep=(w-pad.l-pad.r)/(days-1);
+  const y=v=>pad.t+(h-pad.t-pad.b)*(1-v/max);
+
+  function line(vals) {
+    c.beginPath();
+    vals.forEach((v,i)=>{ const xx=pad.l+i*xStep, yy=y(v); i?c.lineTo(xx,yy):c.moveTo(xx,yy); });
+    c.stroke();
+  }
+  c.lineWidth=2.5;
+  c.strokeStyle='#f97316'; line(dailyIn);
+  c.strokeStyle='#dc2626'; line(dailyOut);
+
+  c.fillStyle='#f97316'; c.fillRect(w-135,10,9,9); c.fillStyle='#6b7280'; c.fillText('Income',w-120,19);
+  c.fillStyle='#dc2626'; c.fillRect(w-72,10,9,9); c.fillStyle='#6b7280'; c.fillText('Expenses',w-57,19);
+
+  c.fillStyle='#7b8293';
+  [1,7,14,21,days].forEach(d=>{
+    const xx=pad.l+(d-1)*xStep;
+    c.fillText(d,xx-5,h-8);
+  });
+}
+
+function openModal() { $('modal').classList.add('open'); $('description').focus(); }
+function closeModal() { $('modal').classList.remove('open'); $('form').reset(); }
+
+$('addTransactionBtn').onclick = openModal;
+$('cancel').onclick = closeModal;
+$('modal').onclick = e => { if(e.target === $('modal')) closeModal(); };
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const date = new Date();
+  const y = state.date.getFullYear(), m = state.date.getMonth()+1;
+  const today = `${y}-${String(m).padStart(2,'0')}-${String(Math.min(date.getDate(),28)).padStart(2,'0')}`;
+  state.transactions.push({
+    date: today,
+    desc: $('description').value.trim(),
+    category: $('category').value,
+    amount: Number($('amount').value),
+    type: $('type').value
+  });
+  closeModal(); render();
+};
+
+$('prevMonth').onclick = () => { state.date.setMonth(state.date.getMonth()-1); render(); };
+$('nextMonth').onclick = () => { state.date.setMonth(state.date.getMonth()+1); render(); };
+$('addBudgetBtn').onclick = () => {
+  const cat = prompt('Category name:');
+  if (!cat) return;
+  const limit = Number(prompt(`Monthly budget for ${cat}:`, '200'));
+  if (limit > 0) { state.budgets[cat] = limit; render(); }
+};
+window.addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>
